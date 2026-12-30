@@ -55,6 +55,7 @@ td button{border:0;background:none;padding:0;min-height:0;font-weight:600;text-a
 .pieza .vista{height:62vh;min-height:360px}.pieza .info{padding:24px max(16px,2vw);display:grid;gap:18px;align-content:start}
 .med{display:flex;flex-wrap:wrap;gap:6px 26px}.med div{font-size:14px;color:var(--mut)}.med .big{display:block;font-size:38px;font-weight:700;color:var(--ink)}
 .plano{padding:0 max(16px,2vw) 60px;max-width:1240px}.plano svg{width:100%;height:auto;max-height:46vh}
+.pre td{cursor:default}.pre input{min-width:92px;max-width:150px}.pre td.n{text-align:right;white-space:nowrap}.pre tbody tr{cursor:default}.total{background:var(--azul);color:#fff;border-radius:8px;padding:18px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.total .big{font-size:42px;font-weight:700}
 .carga{padding:40px 20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14181f;color:#fff;padding:12px 18px;border-radius:8px;max-width:min(520px,92vw);opacity:0;pointer-events:none;z-index:9}#toast.on{opacity:1}
 @media(max-width:900px){.dis,.pieza{grid-template-columns:minmax(0,1fr)}.vista{position:relative;height:56vh;min-height:380px}.pieza .vista{height:48vh}h2{font-size:26px}}
@@ -1202,6 +1203,8 @@ function normalize(p) {
     tapa: pick(p.tapa, ['sobre', 'entre']), fondo: pick(p.fondo, ['aplicado', 'ranura', 'sin']),
     frentes: pick(p.frentes, ['superpuestos', 'embutidos']), relieve: pick(p.relieve, ['liso', 'gubiado', 'acanalado']),
     relieveProf: num(p.relieveProf, 3, 0.5, 15), luz: num(p.luz, 3, 0, 20), luzSup: num(p.luzSup, 3, 0, 60),
+    // 'kiri' = madera maciza pegada sobre MDF enchapado de frenteBase mm. Lo tallado no puede ir en placa enchapada.
+    frenteMat: p.frenteMat === 'placa' || p.frenteMat === 'kiri' ? p.frenteMat : p.relieve === 'gubiado' || p.relieve === 'acanalado' ? 'kiri' : 'placa', frenteBase: num(p.frenteBase, 9, 3, 25),
     union: pick(p.union, ['tornillo', 'ranura']),
     color: String(p.color || 'roble'), colorFrente: String(p.colorFrente || p.color || 'roble')
   };
@@ -1341,7 +1344,7 @@ function build(raw) {
     }
     // celdas
     const yb0 = emb || sobre ? base : b, tag = (nom, i) => col.length > 1 ? `${nom} ${i + 1}` : nom;
-    let nP = 0, nC = 0, nE = 0;
+    let nP = 0, nC = 0, nE = 0; const mf = p.frenteMat === 'kiri' ? 'compuesto' : 'cuerpo';
     const bis = (h, izq) => { const n = h <= 900 ? 2 : h <= 1600 ? 3 : h <= 2000 ? 4 : 5; addH('Bisagra de cazoleta 35 mm', n); return n; };
     col.forEach(k => {
       const top = emb || sobre ? yTop : H, bot = hueco[k.i] ? 0 : (emb ? base : b);
@@ -1361,7 +1364,7 @@ function build(raw) {
         if (c.tipo === 'puertas') for (let d = 0; d < c.n; d++) {
           const w = (fx1 - fx0 - (c.n - 1) * p.luz) / c.n, x = fx0 + d * (w + p.luz);
           const izq = c.n === 1 ? c.mano === 'izq' : d === 0;
-          const q = add(`Puerta ${++nP}`, [x, fy0, Dc, x + w, fy1, D], '-z', 'y', { grp: 'fr', frente: true, rel, mano: izq ? 'izquierda' : 'derecha' });
+          const q = add(`Puerta ${++nP}`, [x, fy0, Dc, x + w, fy1, D], '-z', 'y', { grp: 'fr', frente: true, rel, mat: mf, mano: izq ? 'izquierda' : 'derecha' });
           if (!q) continue;
           const n = bis(fy1 - fy0), hx = izq ? x + 21.5 : x + w - 21.5, m = Math.min(100, (fy1 - fy0) / 4);
           for (let i = 0; i < n; i++) q.ops.push({ k: 'hole', p: [hx, fy0 + m + (fy1 - fy0 - 2 * m) * i / (n - 1), Dc], d: 35, prof: Math.min(13, t - 2), tipo: 'Cazoleta de bisagra' });
@@ -1373,7 +1376,7 @@ function build(raw) {
           if (prof < 200 || cw < 120 || bh < 50) avisos.add('Hay cajones demasiado chicos para llevar correderas: revisá ancho, alto o profundidad.');
           for (let d = 0; d < c.n; d++) {
             nC++; const f = fy1 - d * (fh + p.luz);
-            add(`Frente de cajón ${nC}`, [fx0, f - fh, Dc, fx1, f, D], '-z', 'x', { grp: 'fr', frente: true, rel });
+            add(`Frente de cajón ${nC}`, [fx0, f - fh, Dc, fx1, f, D], '-z', 'x', { grp: 'fr', frente: true, rel, mat: mf });
             if (prof < 200 || cw < 120 || bh < 50) continue;
             const grp = 'c' + nC, x0 = k.x0 + 13, x1 = k.x1 - 13, y0 = cy1 - (d + 1) * ch + 12, z1 = Dc, z0 = Dc - prof;
             add(`Cajón ${nC}: lateral izq.`, [x0, y0, z0, x0 + t, y0 + bh, z1], '+x', 'z', { grp });
@@ -1386,6 +1389,8 @@ function build(raw) {
         }
       });
     });
+    if (hayFr && mf === 'compuesto') { const k = r1(t - p.frenteBase); if (k - (p.relieve === 'liso' ? 0 : p.relieveProf) < 2) avisos.add(`El kiri de los frentes queda de ${k} mm y el relieve le saca ${p.relieveProf}: usá una base más fina, menos relieve o un frente más grueso.`); }
+    if (hayFr && p.relieve !== 'liso' && mf === 'cuerpo') avisos.add('El relieve no se puede tallar en placa enchapada ni melamina: elegí frentes de kiri sobre MDF.');
     if (hayFr && p.relieve !== 'liso') {
       const q = t - Math.min(13, t - 2) - p.relieveProf;
       if (nP && q < 2) avisos.add(`Con relieve de ${p.relieveProf} mm, detrás de la cazoleta de bisagra quedan solo ${r1(q)} mm: bajá el relieve o usá placa más gruesa en puertas.`);
@@ -1404,7 +1409,7 @@ function build(raw) {
   if (p.corte.sep < p.corte.fresa + 2) avisos.add('La separación entre piezas es menor que la fresa más 2 mm: los cortes se van a pisar.');
   if (p.extremos === 'curvos' && p.tipo === 'cuerpo' && p.curva === 'ranurada' && p.fcur < p.corte.fresa) avisos.add(`El ranurado para curvar usa fresa de ${p.fcur} mm.`);
   const piezas = parts.map(q => ({ id: q.id, nombre: q.nombre, box: q.box.map(r3), n: q.n, u: q.u, U: q.U, V: q.V, N: q.N, o: q.o.map(r3), L: r1(q.L), A: r1(q.A), E: r1(q.E),
-    mat: q.mat, frente: !!q.frente, rel: q.rel ? p.relieve : '', prof: q.rel ? p.relieveProf : 0, mano: q.mano || '', forro: q.forro || null, out: q.lout, ops: q.lops,
+    mat: q.mat, tono: q.mat === 'fondo' ? 'mdf' : q.mat === 'curva' ? '' : q.mat === 'compuesto' ? 'kiri-mdf' : q.frente ? p.colorFrente : p.color, frente: !!q.frente, rel: q.rel ? p.relieve : '', prof: q.rel ? p.relieveProf : 0, mano: q.mano || '', forro: q.forro || null, out: q.lout, ops: q.lops,
     une: [...new Set(q.une.map(x => x.id))], recibe: [...new Set(q.recibe.map(x => x.id))] }));
   return { nombre: p.nombre, W, H, D, color: p.color, colorFrente: p.colorFrente, piezas, patas, herrajes, avisos: [...avisos], p };
 }
@@ -1482,7 +1487,7 @@ function muestrear(out, paso = 3) {
 // ---- acomodo en placa (MaxRects) ----
 function acomodar(piezas, c) {
   const grupos = {}, fuera = [];
-  piezas.forEach(q => (grupos[(q.mat === 'curva' ? 'flexible ' : '') + q.E] ||= []).push(q));
+  piezas.forEach(q => (grupos[q.E + '|' + (q.mat === 'curva' ? 'flexible' : q.tono)] ||= []).push(q));
   const placas = [];
   for (const key of Object.keys(grupos).sort((a, b) => parseFloat(b) - parseFloat(a))) {
     const items = [];
@@ -1493,7 +1498,7 @@ function acomodar(piezas, c) {
       const s = empacar([...items].sort((a, b) => ord(b) - ord(a)), c, modo), last = s.length ? s[s.length - 1].items.reduce((x, i) => x + i.q.L * i.q.A, 0) : 0;
       if (!best || s.length < best.s.length || (s.length === best.s.length && last < best.last)) best = { s, last };
     }
-    best.s.forEach(s => placas.push({ E: grupos[key][0].E, mat: key, items: s.items.map(i => ({ id: i.q.id, x: r3(i.x), y: r3(i.y), rot: i.rot })), uso: s.items.reduce((x, i) => x + i.q.L * i.q.A, 0) / (c.placaL * c.placaA) }));
+    best.s.forEach(s => placas.push({ E: grupos[key][0].E, tono: grupos[key][0].tono, mat: key.split('|').reverse().join(' '), items: s.items.map(i => ({ id: i.q.id, x: r3(i.x), y: r3(i.y), rot: i.rot })), uso: s.items.reduce((x, i) => x + i.q.L * i.q.A, 0) / (c.placaL * c.placaA) }));
   }
   placas.forEach((s, i) => s.n = i + 1);
   return { placas, fuera: fuera.map(q => q.id) };
@@ -1726,11 +1731,11 @@ async function pdfGuia(m, nest, corte, imgs) {
   F(1, 24); doc.text(limpio(m.nombre), 15, 20); F(0, 11); doc.text(`${mm(m.W)} x ${mm(m.H)} x ${mm(m.D)} mm (ancho x alto x profundidad)  ·  ${m.piezas.length} piezas  ·  ${nest.placas.length} placas  ·  código ${corte}`, 15, 27);
   doc.addImage(imgs[0], 'JPEG', 15, 33, 131, 82); doc.addImage(imgs[1], 'JPEG', 151, 33, 131, 82);
   let y = 126; F(1, 12); doc.text('Herrajes', 15, y); doc.text('Antes de cortar', 105, y); F(0, 9.5); m.herrajes.forEach((h, i) => doc.text(limpio(`${h.n}  ${h.nombre}`), 15, y + 6 + i * 5));
-  let ya = y + 6; [...m.avisos, ...(m.piezas.some(q => q.rel) ? ['El relieve va en la cara del frente: cortá contorno y cazoletas por atrás, da vuelta la pieza y mecanizá el STL.'] : []), 'Al importar en Aspire, medí una pieza y compará con esta lista antes de cortar.'].forEach(a => doc.splitTextToSize(limpio('- ' + a), 175).forEach(l => { doc.text(l, 105, ya); ya += 4.6; }));
+  let ya = y + 6; [...m.avisos, ...(m.piezas.some(q => q.rel) ? ['Frentes con relieve: pegá el kiri sobre el MDF antes de mecanizar. El relieve va en la cara de kiri: cortá contorno y cazoletas por atrás, da vuelta la pieza y mecanizá el STL.'] : []), 'Al importar en Aspire, medí una pieza y compará con esta lista antes de cortar.'].forEach(a => doc.splitTextToSize(limpio('- ' + a), 175).forEach(l => { doc.text(l, 105, ya); ya += 4.6; }));
   doc.addPage(); let r = 0; const cx = [15, 30, 112, 142, 172, 196, 222], cab = () => { F(1, 9.5); ['Nº', 'Pieza', 'Largo', 'Ancho', 'Espesor', 'Placa', 'Se une con'].forEach((t, i) => doc.text(t, cx[i], 18)); doc.setDrawColor(0).setLineWidth(.3).line(15, 20, 282, 20); F(0, 9.5); r = 0; }; cab();
   m.piezas.forEach(q => { if (r > 28) { doc.addPage(); cab(); } const s = nest.placas.find(s => s.items.some(i => i.id === q.id)), yy = 26 + r++ * 6; [q.id, limpio(q.nombre), mm(q.L), mm(q.A), mm(q.E), s ? String(s.n) : 'no entra', [...q.une, ...q.recibe].join(', ').slice(0, 42)].forEach((t, i) => doc.text(t, cx[i], yy)); });
   const by = Object.fromEntries(m.piezas.map(q => [q.id, q])), pc = m.p.corte;
-  nest.placas.forEach(s => { doc.addPage(); const k = Math.min(267 / pc.placaL, 165 / pc.placaA), X = 15, Y = 28; F(1, 14); doc.text(`Placa ${s.n}: ${mm(s.E)} mm`, 15, 17); F(0, 10); doc.text(`${pc.placaL} x ${pc.placaA} mm  ·  ${Math.round(s.uso * 100)} % ocupado  ·  mapa sin escala, para ubicar qué etiqueta va en cada pieza`, 15, 23);
+  nest.placas.forEach(s => { doc.addPage(); const k = Math.min(267 / pc.placaL, 165 / pc.placaA), X = 15, Y = 28; F(1, 14); doc.text(limpio(`Placa ${s.n}: ${nomPlaca(s)}`), 15, 17); F(0, 10); doc.text(`${pc.placaL} x ${pc.placaA} mm  ·  ${Math.round(s.uso * 100)} % ocupado  ·  mapa sin escala, para ubicar qué etiqueta va en cada pieza`, 15, 23);
     doc.setDrawColor(120).setLineWidth(.3).rect(X, Y, pc.placaL * k, pc.placaA * k);
     Mueble.vectores(s, m.piezas).forEach(v => { doc.setDrawColor(COLOR(v.capa)).setLineWidth(/^CORTE/.test(v.capa) ? .3 : .1); const T = (a, b) => [X + a * k, Y + (pc.placaA - b) * k]; if (v.k === 'circ') doc.circle(...T(v.u, v.v), v.d / 2 * k); else { const p = Mueble.muestrear(v.pts, 6).map(a => T(...a)); doc.lines(p.slice(1).map((a, i) => [a[0] - p[i][0], a[1] - p[i][1]]), ...p[0], [1, 1], 'S', true); } });
     s.items.forEach(i => { const q = by[i.id], w = (i.rot ? q.A : q.L), h = (i.rot ? q.L : q.A), x = X + (i.x + w / 2) * k, yy = Y + (pc.placaA - i.y - h / 2) * k; doc.setFillColor(255); doc.rect(x - 4.5, yy - 3.3, 9, 5, 'F'); F(1, 11); doc.text(q.id, x, yy + .6, { align: 'center' }); }); });
@@ -1738,7 +1743,7 @@ async function pdfGuia(m, nest, corte, imgs) {
 }
 async function zipCorte(m, nest, corte, guia) {
   await lib('zip'); const z = new JSZip(), c = m.p.corte;
-  nest.placas.forEach(s => { const v = Mueble.vectores(s, m.piezas), n = `placa-${s.n}_${mm(s.E)}mm`; z.file(`pdf-aspire/${n}.pdf`, Mueble.pdfPlaca(v, c.placaL, c.placaA)); z.file(`dxf/${n}.dxf`, Mueble.dxf(v)); });
+  nest.placas.forEach(s => { const v = Mueble.vectores(s, m.piezas), n = `placa-${s.n}_${mm(s.E)}mm${s.tono ? '_' + slug(s.tono) : ''}`; z.file(`pdf-aspire/${n}.pdf`, Mueble.pdfPlaca(v, c.placaL, c.placaA)); z.file(`dxf/${n}.dxf`, Mueble.dxf(v)); });
   m.piezas.filter(q => q.rel).forEach(q => z.file(`relieve-stl/${q.id}_${slug(q.nombre)}.stl`, Mueble.stl(q)));
   z.file('guia-de-corte.pdf', guia); return z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
 }
@@ -1764,6 +1769,7 @@ const Codigo = (() => {
   const DEF = Mueble.normalize({}), VER = 'a', b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const pasar = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
   const podar = p => { const o = {}; for (const k in p) if (k !== 'corte' && JSON.stringify(p[k]) !== JSON.stringify(DEF[k])) o[k] = p[k];
+    if (p.relieve !== 'liso') o.frenteMat = p.frenteMat; // el valor por defecto depende del relieve
     if (o.cols) o.cols = p.cols.map(c => [c.ancho, c.celdas.map(k => ['apch'['abierto puertas cajones hueco'.split(' ').indexOf(k.tipo)], k.alto, k.n, k.estantes, k.mano === 'der' ? 1 : 0])]);
     if (o.extras) o.extras = p.extras.map(e => [e.nombre, e.x, e.y, e.z, e.dx, e.dy, e.dz]); if (p.corte.fresa !== DEF.corte.fresa) o.f = p.corte.fresa; return o; };
   const abrir = o => { if (o.cols) o.cols = o.cols.map(([ancho, l]) => ({ ancho, celdas: l.map(([t, alto, n, estantes, d]) => ({ tipo: { a: 'abierto', p: 'puertas', c: 'cajones', h: 'hueco' }[t], alto, n, estantes, mano: d ? 'der' : 'izq' })) }));
@@ -1787,7 +1793,7 @@ async function ver() {
   document.title = `${q.id}. ${q.nombre}`; $('#titulo').textContent = m.nombre;
   app.innerHTML = `<div class="pieza"><section class="vista"><div class="lienzo" id="lz"></div><div class="mandos"><label class="exp">Separar piezas<input id="exp" type="range" min="0" max="1" step=".01" value="0"></label><label class="chk"><input id="rs" type="checkbox">Ver mueble completo</label></div></section>
   <section class="info"><div class="st"><p class="mut">Pieza ${q.id} de ${m.piezas.length}</p><h2>${esc(q.nombre)}</h2></div><div class="med"><div><span class="big">${mm(q.L)}</span>largo (veta)</div><div><span class="big">${mm(q.A)}</span>ancho</div><div><span class="big">${mm(q.E)}</span>espesor</div></div>
-  ${q.mano ? `<p>Bisagras del lado ${q.mano === 'izquierda' ? 'izquierdo' : 'derecho'}, mirando el mueble de frente.</p>` : ''}${q.rel ? `<p>Frente con relieve ${q.rel}, ${mm(q.prof)} mm de profundidad.</p>` : ''}${q.forro ? '<p>Se corta plana y se curva con las ranuras hacia adentro.</p>' : ''}
+  ${q.mano ? `<p>Bisagras del lado ${q.mano === 'izquierda' ? 'izquierdo' : 'derecho'}, mirando el mueble de frente.</p>` : ''}${q.rel ? `<p>Frente con relieve ${q.rel}, ${mm(q.prof)} mm de profundidad.</p>` : ''}${q.mat === 'compuesto' ? `<p>Kiri de ${mm(q.E - m.p.frenteBase)} mm pegado sobre MDF enchapado de ${mm(m.p.frenteBase)} mm.</p>` : ''}${q.forro ? '<p>Se corta plana y se curva con las ranuras hacia adentro.</p>' : ''}
   ${q.une.length ? `<div><h3>Se apoya en</h3>${q.une.map(ln).join('<br>')}</div>` : ''}${q.recibe.length ? `<div><h3>Recibe a</h3>${q.recibe.map(ln).join('<br>')}</div>` : ''}${Object.keys(g).length ? `<div><h3>Mecanizados</h3>${Object.entries(g).map(([k, n]) => `${n} × ${esc(k)}`).join('<br>')}</div>` : ''}
   <div class="fila">${i ? `<a class="btn" href="${a(m.piezas[i - 1].id)}">Anterior</a>` : ''}${m.piezas[i + 1] ? `<a class="btn" href="${a(m.piezas[i + 1].id)}">Siguiente</a>` : ''}</div></section></div><div class="plano st"><h3>Plano, visto del lado mecanizado</h3>${svgPieza(q)}</div>`;
   v = crearVisor($('#lz'), { onPick: n => { if (n && n !== q.id && $('#rs').checked) location.hash = a(n); } }); v.setModelo(m, true); v.aplicar({ sel: q.id, solo: true });
