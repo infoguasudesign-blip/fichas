@@ -1783,7 +1783,7 @@ async function ver() {
   if (!d) { app.innerHTML = '<p class="carga">Escaneá el QR pegado en una pieza para ver qué es y sus medidas.</p>'; return; }
   const m = Mueble.build(d.p), q = m.piezas.find(x => x.id === d.id); if (!q) { app.innerHTML = '<p class="carga">Esa pieza no existe en este mueble.</p>'; return; }
   const by = i => m.piezas.find(x => x.id === i), a = i => Codigo.enlace('', i, d.datos), ln = i => `<a href="${a(i)}">${i}. ${esc(by(i).nombre)}</a>`, g = {}, i = m.piezas.indexOf(q);
-  q.ops.forEach(o => { const k = o.k === 'hole' ? `${o.tipo}: Ø ${mm(o.d)} mm, ${o.prof ? 'prof. ' + mm(o.prof) + ' mm' : 'pasante'}` : `${o.tipo}: ${mm(o.a)} mm de ancho, prof. ${mm(o.prof)} mm`; g[k] = (g[k] || 0) + 1; });
+  q.ops.forEach(o => { const k = o.k === 'hole' ? `${o.tipo}: Ø ${mm(o.d)} mm, ${o.prof ? 'prof. ' + mm(o.prof) + ' mm' : 'pasante'}` : `${o.tipo}: ${mm(Math.min(o.l, o.a))} mm de ancho, prof. ${mm(o.prof)} mm`; g[k] = (g[k] || 0) + 1; });
   document.title = `${q.id}. ${q.nombre}`; $('#titulo').textContent = m.nombre;
   app.innerHTML = `<div class="pieza"><section class="vista"><div class="lienzo" id="lz"></div><div class="mandos"><label class="exp">Separar piezas<input id="exp" type="range" min="0" max="1" step=".01" value="0"></label><label class="chk"><input id="rs" type="checkbox">Ver mueble completo</label></div></section>
   <section class="info"><div class="st"><p class="mut">Pieza ${q.id} de ${m.piezas.length}</p><h2>${esc(q.nombre)}</h2></div><div class="med"><div><span class="big">${mm(q.L)}</span>largo (veta)</div><div><span class="big">${mm(q.A)}</span>ancho</div><div><span class="big">${mm(q.E)}</span>espesor</div></div>
